@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Matière</title>
+<meta name="claude:search" content="Matière là công cụ tạo texture gradient để in ấn. Người dùng chọn mẫu, chỉnh gradient map, noise, halftone và biến dạng, rồi xuất SVG vector hoặc PNG. Giao diện kính mờ kiểu Liquid Glass với panel chỉnh bên phải và thanh mẫu bên dưới.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Kính lỏng: nền là artwork làm nhoè, panel nổi bên trên và bẻ cong lưới ở mép */
@@ -439,7 +440,11 @@ async function pngWithDpi(blob,dpi){
   let r=-1;for(let i=4;i<17;i++){r^=c[i];for(let k=0;k<8;k++)r=r>>>1^(r&1?0xEDB88320:0)}v.setUint32(17,~r);
   return new Blob([b.subarray(0,33),c,b.subarray(33)],{type:'image/png'});
 }
-function save(blob,ext){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`gradient-${s.form}-${s.seed}.${ext}`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+/* Trên host thường: tải bằng thẻ a. Khi chạy trong link của Claude: dùng hộp tải file của Claude */
+let dl=null;window.claude?.use?.('downloads').then(d=>dl=d,()=>{});
+function save(blob,ext){const name=`gradient-${s.form}-${s.seed}.${ext}`;
+  if(dl){dl.save({filename:name,data:blob}).catch(e=>{if(e?.code!='declined')say('Không tải được file ở đây. Mở tool trên host của mày để tải.',1)});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 
 /* ---------- Giao diện ---------- */
 const pct=v=>Math.round(v*100)+'%',deg=v=>v+'°',num=v=>String(v),mmOf=k=>v=>{const f=full(s);return(v/1000*Math.max(f.aw,f.ah)/MM).toFixed(2)+' mm'};
