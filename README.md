@@ -68,7 +68,3 @@ Kéo chuột trên artwork để dịch hoạ tiết. Làm sai thì bấm **Hoà
 - **Font:** Mac và iPhone hiện San Francisco. Máy Windows đã cài *SF Pro Display* cũng hiện San Francisco, máy chưa cài thì hiện Inter.
 - **Cài SF trên Windows:** chọn hết file `.otf` trong thư mục SF Pro Display, chuột phải rồi bấm *Install for all users*, sau đó mở lại trình duyệt.
 - **Không nhúng được SF vào file**, vì giấy phép của Apple cấm phát tán font này trên web.
-
----
-
-**Việc tiếp theo (1 phút):** up `gradient-texture.html` lên host rồi bấm thử mẫu *Sương tím*.
