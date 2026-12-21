@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects</title>
+<meta name="claude:search" content="A white portfolio page: artworks stacked in a diagonal 3D row like record sleeves, several index layouts, an add-images panel and a music ring.">
+<style>
+/* Windows lists every SF weight as its own family ("SF Pro Text Semibold"), so font-weight alone fell back to a fake bold.
+   These faces map each weight to the installed file by its full / PostScript name. */
+@font-face{font-family:"AppleSF";font-weight:300;src:local("SF Pro Text Light"),local("SFProText-Light"),local("SF Pro Display Light"),local("SFProDisplay-Light")}
+@font-face{font-family:"AppleSF";font-weight:400;src:local("SF Pro Text Regular"),local("SFProText-Regular"),local("SF Pro Display Regular"),local("SFProDisplay-Regular")}
+@font-face{font-family:"AppleSF";font-weight:500;src:local("SF Pro Text Medium"),local("SFProText-Medium"),local("SF Pro Display Medium"),local("SFProDisplay-Medium")}
+@font-face{font-family:"AppleSF";font-weight:600;src:local("SF Pro Text Semibold"),local("SFProText-Semibold"),local("SF Pro Display Semibold"),local("SFProDisplay-Semibold")}
+@font-face{font-family:"AppleSF";font-weight:700;src:local("SF Pro Text Bold"),local("SFProText-Bold"),local("SF Pro Display Bold"),local("SFProDisplay-Bold")}
+@font-face{font-family:"AppleSF";font-weight:800;src:local("SF Pro Text Heavy"),local("SFProText-Heavy"),local("SF Pro Display Heavy"),local("SFProDisplay-Heavy")}
+@font-face{font-family:"AppleSFD";font-weight:300;src:local("SF Pro Display Light"),local("SFProDisplay-Light"),local("SF Pro Text Light"),local("SFProText-Light")}
+@font-face{font-family:"AppleSFD";font-weight:400;src:local("SF Pro Display Regular"),local("SFProDisplay-Regular"),local("SF Pro Text Regular"),local("SFProText-Regular")}
+@font-face{font-family:"AppleSFD";font-weight:500;src:local("SF Pro Display Medium"),local("SFProDisplay-Medium"),local("SF Pro Text Medium"),local("SFProText-Medium")}
+@font-face{font-family:"AppleSFD";font-weight:600;src:local("SF Pro Display Semibold"),local("SFProDisplay-Semibold"),local("SF Pro Text Semibold"),local("SFProText-Semibold")}
+@font-face{font-family:"AppleSFD";font-weight:700;src:local("SF Pro Display Bold"),local("SFProDisplay-Bold"),local("SF Pro Text Bold"),local("SFProText-Bold")}
+@font-face{font-family:"AppleSFD";font-weight:800;src:local("SF Pro Display Heavy"),local("SFProDisplay-Heavy"),local("SF Pro Text Heavy"),local("SFProText-Heavy")}
+:root{
+  --bg:#f6f6f4; --ink:#111; --mute:#8a8a86;
+  --glass:rgba(255,255,255,.55); --line:rgba(0,0,0,.08);
+  --font:"AppleSF","SF Pro Text","SF Pro Display","SF Pro",-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+body{cursor:default;touch-action:none}
+
+/* ---------- scene ---------- */
+#stage{position:fixed;inset:0;perspective:1600px;perspective-origin:50% 45%;overflow:hidden}
+.card{position:absolute;left:50%;top:50%;will-change:transform,opacity;
+  cursor:pointer;backface-visibility:hidden;border-radius:clamp(8px,4%,16px);overflow:hidden;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.10),0 16px 24px -14px rgba(0,0,0,.30)}
+/* only the opened card lets its date hang outside; rounding the pictures themselves on every card made style recalcs ~40ms/frame */
+.card.is-open{overflow:visible}
+.card.is-open img,.card.is-open video{border-radius:inherit}
+.card img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+/* upload date under each picture */
+.card .date{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 10px);white-space:nowrap;pointer-events:none;
+  font-size:12px;font-weight:500;letter-spacing:-.01em;color:rgba(60,60,67,.62);font-variant-numeric:tabular-nums;transition:opacity .3s}
+.card .date{opacity:0}
+.card.is-open .date{opacity:1;transition:opacity .4s .25s}
+/* pre-blurred copy for depth of field: fading it costs nothing, unlike a live blur filter */
+.card img.hi{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
+.card img.hi.on{opacity:1}
+.card video.hi{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s ease;pointer-events:none}
+.card video.hi.on{opacity:1}
+.vbadge{position:absolute;right:8%;bottom:8%;width:18%;max-width:34px;min-width:12px;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  background:rgba(255,255,255,.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6.5v11l9-5.5z' fill='%231c1c1e'/%3E%3C/svg%3E") center/62% no-repeat;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 2px 8px -2px rgba(0,0,0,.3);backdrop-filter:blur(8px);transition:opacity .3s}
+body.open .card .vbadge{opacity:0}
+.card:has(video.hi.on) .vbadge{opacity:0}
+/* an opened picture shows at full strength */
+/* depth of field by screen region: sharp middle, soft ends of the diagonal (one blur pass, not one per picture) */
+.dof{position:absolute;z-index:8800;pointer-events:none;transition:opacity .5s;
+  backdrop-filter:blur(3.75px);-webkit-backdrop-filter:blur(3.75px)}
+/* only the two corner regions are blurred, each fading toward the middle */
+.d1{left:0;bottom:0;width:42vw;height:48vh;
+  -webkit-mask:linear-gradient(to top right,#000 31%,transparent 78%);mask:linear-gradient(to top right,#000 31%,transparent 78%)}
+.d2{right:0;top:0;width:46vw;height:51vh;
+  -webkit-mask:linear-gradient(to bottom left,#000 25%,transparent 73%);mask:linear-gradient(to bottom left,#000 25%,transparent 73%)}
+body.grid .dof,body.open .dof{opacity:0;visibility:hidden}
+body.grid .card{box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 6px 12px -8px rgba(0,0,0,.25)}
+body.grid.fog .card{box-shadow:none}
+.card.grabbed{cursor:grabbing;box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 30px 50px -20px rgba(0,0,0,.45)!important}
+#veil{position:absolute;inset:0;z-index:9000;background:rgba(246,246,244,.0);pointer-events:none;transition:background .5s,backdrop-filter .5s}
+body.open #veil{background:rgba(246,246,244,.72);pointer-events:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+/* ---------- Apple-style UI (liquid glass) ---------- */
+.ui{position:fixed;z-index:20000;display:flex;gap:2px;padding:4px;border-radius:999px;
+  font-size:13px;font-weight:500;letter-spacing:-.01em;isolation:isolate}
+/* liquid glass: clear body, bright rim, specular glint top-left, soft inner glow at the bottom */
+.ui,#count,#info,.panel,#note{
+  background:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.42) 50%,rgba(255,255,255,.55) 100%);
+  backdrop-filter:blur(22px) saturate(1.9) brightness(1.04);-webkit-backdrop-filter:blur(22px) saturate(1.9) brightness(1.04);
+  box-shadow:inset 1.2px 1.2px 0 -.2px rgba(255,255,255,.95),inset -1px -1px 0 -.2px rgba(255,255,255,.45),
+    inset 0 0 0 .6px rgba(255,255,255,.55),inset 0 -10px 18px -12px rgba(255,255,255,.75),inset 0 8px 14px -12px rgba(0,0,0,.08),
+    0 0 0 .5px rgba(0,0,0,.07),0 12px 30px -12px rgba(0,0,0,.24),0 2px 6px -2px rgba(0,0,0,.06)}
+.ui::before,#count::before,.panel::before,#note::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:radial-gradient(90% 120% at 12% -10%,rgba(255,255,255,.65),rgba(255,255,255,0) 46%),
+    radial-gradient(60% 90% at 100% 120%,rgba(255,255,255,.35),rgba(255,255,255,0) 50%)}
+
+
+.pill{appearance:none;border:0;background:transparent;color:rgba(0,0,0,.78);font:inherit;letter-spacing:inherit;
+  height:32px;padding:0 14px;border-radius:999px;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:6px;
+  transition:background .25s,color .25s,box-shadow .25s,transform .2s cubic-bezier(.3,.7,.4,1.4)}
+.pill:hover{background:rgba(255,255,255,.35)}
+.pill:active{transform:scale(.95)}
+.pill:focus,.pill:focus-visible{outline:none}
+.pill.on{color:#000;font-weight:600;
+  background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(255,255,255,.55));
+  box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 rgba(255,255,255,.6),inset 0 -6px 10px -8px rgba(0,0,0,.10),
+    0 0 0 .5px rgba(0,0,0,.05),0 4px 12px -4px rgba(0,0,0,.18)}
+.pill .n{font-size:11px;font-weight:500;color:rgba(60,60,67,.55);font-variant-numeric:tabular-nums}
+.pill.on .n{color:rgba(60,60,67,.7)}
+#nav{top:12px;left:12px}
+#mode{bottom:12px;left:12px}
+#filters{bottom:12px;right:12px;flex-direction:column;align-items:stretch;border-radius:22px;padding:5px}
+#filters .pill{justify-content:space-between;gap:18px;border-radius:17px}
+#count{position:fixed;isolation:isolate;z-index:20000;top:12px;right:12px;height:40px;display:flex;align-items:center;padding:0 16px;
+  border-radius:999px;font-size:13px;font-weight:500;color:rgba(60,60,67,.7);font-variant-numeric:tabular-nums;}
+
+/* caption that follows the cursor: dark glass tooltip */
+#cap{position:fixed;z-index:20010;left:0;top:0;pointer-events:none;font-size:13px;font-weight:600;letter-spacing:-.01em;
+  padding:8px 12px;border-radius:12px;color:#fff;background:rgba(28,28,30,.72);
+  backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8);
+  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18),0 8px 24px -6px rgba(0,0,0,.35);
+  opacity:0;transform:translate(-999px,-999px);transition:opacity .2s;white-space:nowrap}
+#cap span{color:rgba(235,235,245,.6);font-weight:500;margin-left:8px}
+#cap.show{opacity:1}
+
+/* open caption */
+#info{position:fixed;z-index:20000;left:50%;bottom:22px;transform:translateX(-50%) translateY(10px);opacity:0;
+  font-size:13px;letter-spacing:-.01em;pointer-events:none;transition:.4s;text-align:center;
+  padding:9px 16px;border-radius:999px;}
+#info b{font-weight:600}
+#info span{color:rgba(60,60,67,.6);margin-left:10px}
+body.open #info{opacity:1;transform:translateX(-50%)}
+
+/* panels: glass sheet */
+.panel{position:fixed;z-index:20005;top:62px;left:12px;width:min(340px,calc(100vw - 24px));padding:18px 20px 20px;
+  border-radius:26px;
+  font-size:15px;line-height:1.45;letter-spacing:-.01em;
+  opacity:0;transform:translateY(-6px) scale(.98);transform-origin:top left;pointer-events:none;
+  transition:opacity .3s,transform .35s cubic-bezier(.3,.7,.4,1.2)}
+.panel.show{opacity:1;transform:none;pointer-events:auto}
+.panel h3{font-size:20px;letter-spacing:-.02em;font-weight:700;margin-bottom:8px}
+.panel p[contenteditable]{outline:none;color:#000;min-height:1.45em}
+.panel p[contenteditable]:empty::before{content:attr(data-ph);color:rgba(60,60,67,.5)}
+
+#hint{display:none;position:fixed;z-index:20000;left:50%;bottom:22px;transform:translateX(-50%);font-size:12px;font-weight:500;
+  letter-spacing:-.01em;color:rgba(60,60,67,.55);transition:opacity .8s;pointer-events:none}
+
+body.open #hint,body.grid #hint{opacity:0!important}
+@media (max-width:640px){
+  .ui{font-size:12px}
+  .pill{height:30px;padding:0 11px}
+  #filters{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:70vw;border-radius:20px}
+  #filters .pill{gap:5px}
+  #hint{display:none}
+}
+
+/* ---------- music ring ---------- */
+#music{position:fixed;inset:0;z-index:15000;overflow:hidden;
+  background:var(--bg);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+body.music #music{opacity:1;visibility:visible;transition:opacity .5s}
+body.music #stage,body.music #mode,body.music #filters,body.music #count,body.music #hint,body.music #cap,body.music #info{opacity:0;pointer-events:none}
+#stage,#mode,#filters,#count{transition:opacity .4s}
+#ring{position:absolute;inset:0;perspective:2600px;perspective-origin:50% 30%}
+.mcard{position:absolute;left:50%;top:52%;border-radius:10px;overflow:hidden;cursor:pointer;background:#ddd;
+  will-change:transform;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 14px 22px -14px rgba(0,0,0,.35)}
+.mcard img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.mlab{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 9px;color:#fff;pointer-events:none;
+  background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));display:flex;flex-direction:column;gap:1px;letter-spacing:-.01em}
+.mlab b{font-size:13px;font-weight:600;line-height:1.15}
+.mlab .mn{font-size:10px;font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}
+.mlab .ms{font-size:10px;opacity:.7}
+.eq{position:absolute;top:8px;right:8px;display:none;gap:2px;align-items:flex-end;height:14px;padding:4px 5px;box-sizing:content-box;
+  border-radius:7px;background:rgba(0,0,0,.45)}
+.eq u{width:3px;height:100%;background:#fff;border-radius:2px;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
+.eq u:nth-child(2){animation-delay:-.3s}.eq u:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.mcard.cur .eq{display:flex}
+#music:not(.playing) .eq u{animation-play-state:paused}
+#np{position:absolute;z-index:3;left:50%;top:7%;transform:translateX(-50%);width:min(560px,86vw);text-align:center;pointer-events:none;
+  opacity:0;transition:opacity .5s}
+#music.has #np{opacity:1}
+#np-k{font-size:12px;font-weight:600;color:rgba(60,60,67,.55);letter-spacing:.02em}
+#np-title{font-size:clamp(28px,4vw,50px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;font-weight:700;letter-spacing:-.035em;line-height:1.02;margin-top:6px}
+#np-sub{font-size:15px;color:rgba(60,60,67,.6);margin-top:6px;min-height:1.3em}
+#np .wave{display:flex;align-items:center;gap:10px;margin-top:16px;pointer-events:auto}
+#np-wave{flex:1;height:38px;cursor:pointer;display:block}
+#np .tm{font-size:11px;font-weight:500;color:rgba(60,60,67,.6);font-variant-numeric:tabular-nums;width:34px}
+#music-hint{position:absolute;z-index:3;left:50%;top:16%;transform:translateX(-50%);font-size:13px;font-weight:500;color:rgba(60,60,67,.55);transition:opacity .5s}
+#music.has #music-hint{opacity:0}
+#player{left:12px;bottom:12px;align-items:center;gap:5px;padding:6px 10px 6px 8px;font-size:15.5px;
+  opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .35s,transform .45s cubic-bezier(.3,.7,.4,1.1),top .45s,bottom .45s}
+body.music #player,body.mhas #player{opacity:1;pointer-events:auto;transform:none}
+body.mhas:not(.music) #player{top:62px;bottom:auto}
+body.mhas:not(.music) .panel{top:128px}
+#pl-cover{width:38px;height:38px;border-radius:50%;flex:none;object-fit:cover;background:rgba(0,0,0,.06);display:block}
+#pl-meta{display:flex;flex-direction:column;justify-content:center;width:190px;padding:0 10px;line-height:1.2;overflow:hidden}
+#pl-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pl-sub{font-size:13px;color:rgba(60,60,67,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#player .pill{width:43px;height:38px;padding:0;justify-content:center}
+#player svg{width:18px;height:18px;fill:currentColor}
+#pl-play .i-pause{display:none}
+body.mplaying #pl-play .i-pause{display:block}
+body.mplaying #pl-play .i-play{display:none}
+
+.ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(160deg,#ececef,#d9d9de);color:rgba(60,60,67,.32)}
+.ph .note{width:38%;height:38%;fill:currentColor;margin-bottom:18%}
+.mcard.noart .mlab{background:none;color:#1c1c1e}
+.mcard.noart .mlab .mn,.mcard.noart .mlab .ms{color:rgba(60,60,67,.6);opacity:1}
+.mcard.noart{box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 14px 22px -14px rgba(0,0,0,.25)}
+#pl-ph{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none}
+#pl-ph .note{margin:0;width:50%;height:50%}
+
+/* floor index around the music ring */
+.mix{position:absolute;left:50%;top:52%;transform-origin:0 50%;white-space:nowrap;display:flex;align-items:baseline;gap:8px;
+  height:20px;margin-top:-10px;cursor:pointer;font-size:14px;letter-spacing:-.01em;color:#1c1c1e;backface-visibility:visible}
+.mix i{width:46px;height:1px;background:rgba(60,60,67,.35);align-self:center;flex:none}
+.mix .t{font-weight:600}
+.mix .d{font-size:10px;color:rgba(60,60,67,.55);font-variant-numeric:tabular-nums}
+.mix.at{color:#e0242b}.mix.at i{background:#e0242b}
+.mix.cur .t{text-decoration:underline;text-underline-offset:3px}
+.mptr{position:absolute;left:50%;top:52%;transform-origin:0 50%;width:360px;height:2px;margin-top:-1px;background:linear-gradient(90deg,#e0242b,rgba(224,36,43,.0));pointer-events:none}
+.mptr span{position:absolute;left:150px;top:6px;font-size:13px;font-weight:600;color:#e0242b;font-variant-numeric:tabular-nums}
+
+/* deco layer for index layouts (lines, labels) */
+#deco{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+/* Add + Settings panels */
+.panel .sub{font-size:12px;font-weight:600;color:rgba(60,60,67,.6);margin:14px 0 8px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px 12px;border-radius:18px;cursor:pointer;text-align:center;
+  border:1.5px dashed rgba(60,60,67,.25);background:rgba(255,255,255,.35);transition:background .2s,border-color .2s}
+.drop:hover,.drop.over{background:rgba(255,255,255,.7);border-color:rgba(60,60,67,.45)}
+.drop input{display:none}
+.drop svg{width:22px;height:22px;fill:rgba(60,60,67,.55);margin-bottom:4px}
+.drop b{font-size:14px;font-weight:600}.drop span{font-size:12px;color:rgba(60,60,67,.6)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .pill{height:30px;padding:0 12px;font-size:13px;background:rgba(255,255,255,.4);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+.chips .pill.on{background:linear-gradient(160deg,#fff,rgba(255,255,255,.7));box-shadow:inset 0 0 0 .5px rgba(0,0,0,.06),0 2px 8px -3px rgba(0,0,0,.2)}
+.newal{display:flex;gap:6px;margin-top:8px}
+.newal input{flex:1;min-width:0;height:32px;border-radius:999px;border:0;padding:0 14px;font:inherit;font-size:13px;outline:none;
+  background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.1)}
+.newal input:focus{box-shadow:inset 0 0 0 1.5px rgba(60,60,67,.35)}
+.newal .pill{height:32px;background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+.added{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin-top:12px;max-height:180px;overflow:auto}
+.added:empty{display:none}
+.added div.v::after{content:"";position:absolute;left:4px;bottom:4px;width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.8) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M9 6.5v11l9-5.5z%27 fill=%27%231c1c1e%27/%3E%3C/svg%3E") center/70% no-repeat}
+.added div{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.05)}
+.added img{width:100%;height:100%;object-fit:cover;display:block}
+.added button{position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;border:0;cursor:pointer;font-size:12px;line-height:18px;
+  color:#fff;background:rgba(0,0,0,.5);padding:0}
+.note{font-size:12px;color:rgba(60,60,67,.6);margin-top:10px;min-height:1em}
+.opts{display:flex;flex-direction:column;gap:4px}
+.opt{appearance:none;border:0;font:inherit;text-align:left;display:flex;align-items:center;gap:12px;padding:6px 10px;border-radius:16px;cursor:pointer;
+  background:transparent;color:#000;transition:background .2s}
+.opt:hover{background:rgba(255,255,255,.45)}
+.opt.on{background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.6));box-shadow:inset 1px 1px 0 #fff,0 0 0 .5px rgba(0,0,0,.05),0 4px 12px -5px rgba(0,0,0,.2)}
+.opt svg{width:44px;height:32px;flex:none;border-radius:8px;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+.opt b{display:block;font-size:14px;font-weight:600}.opt span{display:block;font-size:12px;color:rgba(60,60,67,.6)}
+
+#avatar{position:absolute;left:50%;top:50%;z-index:6000;border-radius:50%;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;
+  background:linear-gradient(160deg,#ececef,#d9d9de);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 4px rgba(255,255,255,.9),0 0 0 4.5px rgba(0,0,0,.08),0 18px 40px -16px rgba(0,0,0,.35)}
+#avatar img{width:100%;height:100%;object-fit:cover;display:none}
+#avatar video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#avatar.has img{display:block}#avatar.has svg{display:none}#avatar.vid img{display:none}#avatar.vid video{display:block}
+.av-prev{position:relative;overflow:hidden}.av-prev video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#avatar svg{width:52%;height:52%;fill:rgba(60,60,67,.35)}
+.avrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.avrow>div:nth-child(2){flex:1;min-width:0}
+.avrow b{display:block;font-size:14px;font-weight:600}.avrow span{display:block;font-size:12px;color:rgba(60,60,67,.6)}
+.av-prev{width:40px;height:40px;flex:none;border-radius:50%;background:linear-gradient(160deg,#ececef,#d9d9de) center/cover;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+.av-prev.has{background-size:cover}
+.avrow .pill{height:30px;padding:0 11px;font-size:12px;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+@media (max-width:640px){ #pl-meta{width:120px} #np{top:14%} }
+/* ---------- Add: its own page ---------- */
+#p-add.panel{inset:0;top:0;left:0;width:auto;padding:0;border-radius:0;z-index:19990;overflow:auto;overscroll-behavior:contain;
+  background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;transform:none;transition:opacity .4s,visibility 0s .4s;visibility:hidden}
+#p-add.panel::before{display:none}
+#p-add.panel.show{visibility:visible;transition:opacity .4s}
+body.mhas:not(.music) #p-add.panel{top:0}
+body:has(#p-add.show) #stage,body:has(#p-add.show) #mode,body:has(#p-add.show) #filters,body:has(#p-add.show) #count,
+body:has(#p-add.show) #hint,body:has(#p-add.show) #info,body:has(#p-add.show) #cap{opacity:0;pointer-events:none}
+.aw{max-width:1080px;margin:0 auto;padding:110px 28px 60px}
+body.mhas .aw{padding-top:150px}
+.ah{display:flex;align-items:baseline;gap:12px;margin-bottom:22px}
+#p-add .ah h3{font-size:clamp(30px,4vw,44px);font-weight:700;letter-spacing:-.035em;margin:0}
+#add-count{font-size:15px;color:rgba(60,60,67,.6);font-variant-numeric:tabular-nums}
+.agrid{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;align-items:stretch}
+#p-add .drop{min-height:260px;justify-content:center;border-radius:26px;gap:6px}
+#p-add .drop svg{width:34px;height:34px}
+#p-add .drop b{font-size:17px}
+#p-add .drop span{font-size:13px}
+.aside{padding:20px;border-radius:26px;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.07),0 10px 30px -18px rgba(0,0,0,.25)}
+.aside .sub:first-child{margin-top:0}
+#p-add .note{min-height:1.4em;margin-top:14px;font-size:13px}
+#p-add .note button{margin-left:8px;height:26px;padding:0 10px;font-size:12px;background:rgba(255,255,255,.8);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.1)}
+.alab{margin-top:34px!important}
+#p-add .added{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;max-height:none;overflow:visible;margin-top:0}
+#p-add .added:empty{display:block}
+#p-add .added:empty::before{content:"Nothing yet";font-size:13px;color:rgba(60,60,67,.45)}
+#p-add .added div{aspect-ratio:auto;overflow:visible;background:none;border-radius:0}
+#p-add .added img{aspect-ratio:1;border-radius:14px;background:rgba(0,0,0,.05);box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 10px 18px -14px rgba(0,0,0,.35)}
+#p-add .added .m{display:flex;justify-content:space-between;gap:6px;margin-top:7px;font-size:12px;line-height:1.3;color:rgba(60,60,67,.62);font-variant-numeric:tabular-nums}
+#p-add .added .m b{font-weight:600;color:rgba(0,0,0,.75);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#p-add .added .m span{flex:none}
+#p-add .added button{top:7px;right:7px;width:22px;height:22px;line-height:22px;font-size:14px;opacity:0;transition:opacity .2s}
+#p-add .added div:hover button{opacity:1}
+#p-add .added div.v::after{left:8px;top:8px;bottom:auto;width:20px;height:20px}
+@media (max-width:760px){ .agrid{grid-template-columns:1fr} #p-add .drop{min-height:180px} .aw{padding:90px 16px 40px} #p-add .added{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))} #p-add .added button{opacity:1} }
+/* note popup beside an opened picture */
+#note{position:fixed;left:0;top:0;z-index:20002;width:240px;padding:12px 14px 12px;border-radius:20px;opacity:0;pointer-events:none;
+  transition:opacity .3s .15s;isolation:isolate}
+#note.show{opacity:1;pointer-events:auto}
+#note .nh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+#note .nh b{font-size:13px;font-weight:600;letter-spacing:-.01em}
+#note .ns{font-size:11px;color:rgba(60,60,67,.5)}
+#note textarea{display:block;width:100%;border:0;outline:none;resize:none;background:transparent;font:inherit;font-size:14px;line-height:1.45;
+  letter-spacing:-.01em;color:#000;min-height:3em;padding:0}
+#note textarea::placeholder{color:rgba(60,60,67,.45)}
+.card.noted::after{content:"";position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.15),0 1px 4px rgba(0,0,0,.3);pointer-events:none}
+.card.is-open.noted::after{display:none}
+@media (max-width:640px){ #note{width:min(260px,calc(100vw - 24px))} }
+/* big titles use the Display cut, as Apple does above ~20px */
+#p-add .ah h3,#np-title,.panel h3{font-family:"AppleSFD",var(--font)}
+/* Contents shows only the album names: no tab bar there */
+body.contents #nav{opacity:0;pointer-events:none}
+/* contents page (Projects) */
+#contents{position:fixed;inset:0;z-index:19990;overflow:auto;overscroll-behavior:contain;background:var(--bg);
+  opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+body.contents #contents{opacity:1;visibility:visible;transition:opacity .4s}
+body.contents #stage,body.contents #mode,body.contents #filters,body.contents #count,body.contents #hint,body.contents #info,body.contents #cap{opacity:0;pointer-events:none}
+body.contents #hint{visibility:hidden}
+.cw{padding:24px 20px 60px}
+body.mhas .cw{padding-top:150px}
+#contents h2{font-family:"AppleSFD",var(--font);font-size:clamp(34px,4.6vw,56px);font-weight:500;letter-spacing:-.035em;line-height:1;color:#000;margin:0 0 clamp(40px,7vh,84px)}
+#toc{list-style:none;margin:0;padding:0}
+#toc .row{appearance:none;border:0;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:flex-start;gap:.28em;
+  font-family:"AppleSFD",var(--font);font-size:clamp(36px,4.2vw,55px);font-weight:500;letter-spacing:-.03em;line-height:1.16;color:#000;text-align:left;transition:color .2s}
+#toc .c{font-family:var(--font);font-size:clamp(13px,1.2vw,16px);font-weight:500;letter-spacing:0;line-height:1;margin-top:.5em;color:#000;font-variant-numeric:tabular-nums}
+#toc .row:hover,#toc .row:hover .c{color:rgba(60,60,67,.5)}
+/* underline draws in from the left on hover and slides out to the right on leave; the current album keeps it */
+#toc .t{background:linear-gradient(currentColor,currentColor) no-repeat right bottom / 0 .06em;padding-bottom:.04em;
+  transition:background-size .45s cubic-bezier(.65,0,.25,1),transform .25s cubic-bezier(.3,.7,.4,1.2)}
+#toc .row:hover .t,#toc .row.on .t{background-size:100% .06em;background-position-x:left}
+@media (max-width:640px){ .cw{padding:18px 14px 50px} }
+@media (prefers-reduced-motion:reduce){ .pill,.panel,#info{transition:none} }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="deco"></canvas><div class="dof d1"></div><div class="dof d2"></div><div id="veil"></div></div>
+
+<nav id="nav" class="ui">
+  <button class="pill" id="contentsBtn">Contents</button>
+  <button class="pill brand on" data-panel="">Projects</button>
+  <button class="pill" id="musicBtn">Music</button>
+  <button class="pill" data-panel="add">Add</button>
+  <button class="pill" data-panel="settings">Setting</button>
+</nav>
+<div id="count">01 / 17</div>
+
+<div id="mode" class="ui">
+  <button class="pill on" data-mode="stack">Overview</button>
+  <button class="pill" data-mode="grid">Index</button>
+</div>
+<div id="filters" class="ui"></div>
+
+<div id="cap"></div>
+<div id="info"></div>
+<div id="hint">Scroll to browse, click to view</div>
+
+<section class="panel" id="p-add">
+  <div class="aw">
+    <header class="ah"><h3>Add</h3><span id="add-count"></span></header>
+    <div class="agrid">
+      <label class="drop" id="drop">
+        <input type="file" id="add-file" accept="image/*,video/*" multiple>
+        <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+        <b>Drop or choose images, videos</b>
+        <span>JPG, PNG, WebP, MP4, WebM</span>
+      </label>
+      <div class="aside">
+        <p class="sub">Album</p>
+        <div class="chips" id="add-albums"></div>
+        <div class="newal"><input id="add-new" placeholder="New album" maxlength="40" spellcheck="false"><button class="pill" id="add-new-btn">Create</button></div>
+        <p class="note" id="add-note"></p>
+      </div>
+    </div>
+    <p class="sub alab">Added</p>
+    <div class="added" id="add-list"></div>
+  </div>
+</section>
+<section class="panel" id="p-settings">
+  <h3>Setting</h3>
+  <p class="sub">Index</p>
+  <div class="opts" id="opts"></div>
+</section>
+
+
+<section id="music">
+  <div id="np">
+    <div id="np-k">Now playing</div>
+    <div id="np-title"></div>
+    <div id="np-sub"></div>
+    <div class="wave"><span class="tm" id="tm-a">0:00</span><canvas id="np-wave"></canvas><span class="tm" id="tm-b">0:00</span></div>
+  </div>
+  <div id="ring"></div>
+</section>
+  <div id="player" class="ui">
+    <img id="pl-cover" alt="" style="display:none"><div id="pl-ph" class="ph"></div>
+    <div id="pl-meta"><span id="pl-title">Not playing</span><span id="pl-sub">31 tracks</span></div>
+    <button class="pill" id="pl-prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="pill" id="pl-play" aria-label="Play / pause"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg></button>
+    <button class="pill" id="pl-next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+<script src="items.js"></script>
+<script>
+/* ---------- data ---------- */
+let IDX=null, DECO=null;
+const CATS = {mag:"Magazine", manga:"Manga", poster:"Poster", photo:"Photo", pin:"Pinterest"};
+const BASE = [
+  ["01","Pétad — Launch Party","poster",736,920],
+  ["02","Hanamichi","manga",736,920],
+  ["03","Mixtape Notes","photo",736,578],
+  ["04","Incompleteness","manga",736,522],
+  ["05","Film Strip","photo",1000,1094],
+  ["06","Wild Style","manga",1000,1330],
+  ["07","Starburster","poster",1000,1250],
+  ["08","Smile Diary","photo",750,564],
+  ["09","Red","manga",457,496],
+  ["10","Headband","manga",720,786],
+  ["11","Inked — The Fashion Issue","mag",630,774],
+  ["12","Man — Like a Boy","mag",500,750],
+  ["13","Big Beat Elite","poster",628,854],
+  ["14","Girl — 12","mag",663,928],
+  ["15","Bleach Blond","photo",736,498],
+  ["16","I ♡ Waichi","poster",828,828],
+  ["17","Libera","photo",960,1280],
+];
+/* items.js (built by build.py) lists every picture with its size; base list is the fallback */
+const ITEMS = (window.ITEMS || BASE).map(([id,title,cat,w,h],i)=>({id,title,cat,w,h,i}));
+/* three sizes per picture: tiny pre-blurred, thumb, full. Only the full one is big. */
+const PATH = window.ITEMS ? {b:id=>`img/b/${id}.jpg`, t:id=>`img/t/${id}.jpg`, f:id=>`img/f/${id}.jpg`}
+                          : {b:id=>`img/blur/${id}.jpg`, t:id=>`img/${id}.jpg`, f:id=>`img/${id}.jpg`};
+
+/* ---------- build DOM ---------- */
+const world = document.getElementById('stage');
+const cards = ITEMS.map(it=>({...it, el:null, q:0,
+  slot:it.i, cs:it.i,          // target / current slot along the diagonal
+  vis:1, cv:1,                 // visible in filter
+  ch:0, open:0, co:0,          // hover lift / opened
+  gx:0, gy0:0, shown:false
+}));
+// built-in pictures were all put up on this day; pictures you add keep the day you added them
+const BUILT_AT = Date.UTC(2026,11,20,5);
+const DATEF = new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+function fmtDate(t){ return DATEF.format(new Date(t)).replace(',',''); }
+function mount(c){
+  const el = document.createElement('div');
+  el.className = 'card';
+  const img = new Image(); img.decoding='async'; img.alt=c.title; img.src = PATH.t(c.id);
+
+  el.append(img);
+  if(c.vid){ const pb=document.createElement('i'); pb.className='vbadge'; el.append(pb); }
+  const dt=document.createElement('span'); dt.className='date'; dt.textContent=fmtDate(c.at||BUILT_AT); el.append(dt);
+  world.appendChild(el);
+  Object.assign(c,{el,img,q:1});
+  el.addEventListener('pointerenter',()=>{ if(!dragMoved) hovered=c; if(c.vid) previewVid(c,true); });
+  el.addEventListener('pointerleave',()=>{ if(hovered===c) hovered=null; if(c.vid) previewVid(c,false); });
+  el.addEventListener('click',e=>{ e.stopPropagation(); if(dragMoved) return; toggleOpen(c); });
+  // in the index views a picture can be picked up, dragged and thrown; it springs back to its place
+  el.addEventListener('pointerdown',e=>{
+    if(mode!=='grid' || opened || e.button>0) return;
+    e.stopPropagation();
+    const g = c.grab || (c.grab={ox:0,oy:0,vx:0,vy:0,lift:0,rz:0});
+    Object.assign(g,{on:true, px:e.clientX, py:e.clientY, t:performance.now(), moved:false});
+    grabbing=c; dragMoved=false; el.classList.add('grabbed');
+    try{ el.setPointerCapture(e.pointerId); }catch(_){}
+  });
+}
+// swap the thumb for the full picture once a card is in focus or opened
+function sharpen(c){
+  if(c.q>=2) return; c.q=2;
+  if(c.vid){ ensureVid(c); if(c.open) playVid(c); return; }
+  const hi = new Image(); hi.className='hi'; hi.decoding='async'; hi.alt='';
+  hi.src = PATH.f(c.id);
+  hi.decode().then(()=>{ c.el.append(hi); requestAnimationFrame(()=>hi.classList.add('on')); }).catch(()=>{});
+}
+// how many cards are drawn right now (for the counter in the console)
+let drawn=0;
+
+/* filters */
+const fbox = document.getElementById('filters');
+function buildFilters(){
+  const live = ITEMS.filter(x=>!x.removed);
+  const defs = [["all","All",live.length], ...Object.entries(CATS).map(([k,v])=>[k,v,live.filter(x=>x.cat===k).length]).filter(f=>f[2]>0)];
+  fbox.textContent='';
+  defs.forEach(([k,label,n])=>{
+    const b = document.createElement('button');
+    b.className = 'pill'+(k===(window.__f||'all')?' on':'');
+    b.dataset.f = k;
+    const a=document.createElement('span'); a.textContent=label;
+    const m=document.createElement('span'); m.className='n'; m.textContent=n;
+    b.append(a,m);
+    b.onclick = ()=>setFilter(k);
+    fbox.appendChild(b);
+  });
+}
+buildFilters();
+
+/* ---------- state ---------- */
+let W=innerWidth, H=innerHeight;
+let scroll=0, scrollT=0, vel=0;
+let mode='stack', gridK=0, gridKT=0, gridScroll=0, gridScrollT=0, gridMax=0;
+// free pan for layouts that ask for it (Network): drag moves the whole map in x/y
+let panX=0, panY=0, panXT=0, panYT=0;
+let filter='all', visibleCount=ITEMS.length;
+let hovered=null, opened=null;
+let dragging=false, dragMoved=false, lastX=0, lastY=0;
+const mouse={x:W/2,y:H/2};
+
+/* geometry of the diagonal stack (scaled with the viewport) */
+function geo(){
+  const u = Math.min(W/1440, H/860);
+  const k = Math.max(.55, u);
+  if(H > W*1.1){ // portrait phones: steeper diagonal
+    const q = W/390;
+    return {cardH: 150*q, dx: 42*q, dy: -84*q, dz: -120*q, ry: -30, rx: 3, ox: -10*q, oy: 60*q};
+  }
+  return {
+    cardH: 340*k,             // base card height
+    dx: 150*k, dy: -92*k, dz: -190*k, // per-slot step: right, up, back
+    ry: -30, rx: 3,           // rotation of every card (deg)
+    ox: -40*k, oy: 70*k       // where slot "scroll" sits on screen
+  };
+}
+let G = geo();
+
+function cardSize(c, h){ const r=c.w/c.h; return {w:h*Math.min(Math.max(r,.62),1.45), h}; }
+
+function layoutGrid(){
+  const pad = 70, gap = 18;
+  const cols = W<640 ? 2 : W<1000 ? 4 : 6;
+  const cw = (W - pad*2 - gap*(cols-1))/cols;
+  const list = cards.filter(c=>c.vis);
+  let col=0, colH=new Array(cols).fill(0);
+  list.forEach(c=>{
+    // masonry: shortest column
+    col = colH.indexOf(Math.min(...colH));
+    const h = cw*(c.h/c.w);
+    c.gw = cw; c.gh = h;
+    c.gx = -W/2 + pad + col*(cw+gap) + cw/2;
+    c.gy0 = colH[col] + h/2;
+    colH[col] += h + gap;
+  });
+  gridMax = Math.max(0, Math.max(...colH) - (H - 120));
+}
+
+/* ---------- interactions ---------- */
+function clampScroll(v){ return Math.max(0, Math.min(visibleCount-1, v)); }
+
+addEventListener('wheel', e=>{
+  e.preventDefault();
+  if(window.MUSIC_ON) return;
+  hideHint();
+  if(opened){ return; }
+  const d = (Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX) * (e.deltaMode===1?16:1);
+  if(mode==='grid'){ if(IDX&&IDX.onWheel){ IDX.onWheel(d); return; } gridScrollT = Math.max(0,Math.min(gridMax, gridScrollT + d)); return; }
+  scrollT = clampScroll(scrollT + d/220);
+},{passive:false});
+
+addEventListener('pointerdown', e=>{
+  if(e.target.closest('.ui,.panel') || window.MUSIC_ON) return;
+  dragging=true; dragMoved=false; lastX=e.clientX; lastY=e.clientY;
+});
+let grabbing=null;
+addEventListener('pointermove', e=>{
+  mouse.x=e.clientX; mouse.y=e.clientY;
+  if(grabbing){
+    const g=grabbing.grab, now=performance.now(), dt=Math.max(1,now-g.t)/1000;
+    // screen motion → world motion at the card's depth
+    const z=(grabbing.I?grabbing.I.z:0)+(IDX&&IDX.axis==='z'?gridScroll:0), s=1600/(1600-Math.min(1400,z+g.lift));
+    const dx=(e.clientX-g.px)/s, dy=(e.clientY-g.py)/s;
+    g.ox+=dx; g.oy+=dy; g.vx=g.vx*.6+dx/dt*.4; g.vy=g.vy*.6+dy/dt*.4;
+    g.px=e.clientX; g.py=e.clientY; g.t=now;
+    if(Math.abs(g.ox)+Math.abs(g.oy)>4){ g.moved=true; dragMoved=true; hovered=null; }
+    return;
+  }
+  if(!dragging || opened) return;
+  const dx=e.clientX-lastX, dy=e.clientY-lastY;
+  if(Math.abs(dx)+Math.abs(dy)>3){ if(!dragMoved){dragMoved=true; hovered=null;} }
+  lastX=e.clientX; lastY=e.clientY;
+  if(!dragMoved) return;
+  hideHint();
+  if(mode==='grid' && IDX && IDX.pan){ const s=1600/(1600-gridScroll); panXT=Math.max(-W*1.5,Math.min(W*1.5,panXT+dx/s)); panYT=Math.max(-H*1.5,Math.min(H*1.5,panYT+dy/s)); return; }
+  if(mode==='grid'){ const dd = (IDX&&IDX.axis==='x') ? dx : dy; if(IDX&&IDX.onWheel){ IDX.onWheel(-dd*1.5); return; } gridScrollT=Math.max(0,Math.min(gridMax,gridScrollT-dd*(IDX&&IDX.axis==='z'?3:1))); return; }
+  // dragging along the diagonal: right/up = forward
+  const dir = Math.hypot(G.dx,G.dy);
+  const proj = (dx*G.dx + dy*G.dy)/dir;
+  scrollT = clampScroll(scrollT - proj/dir*1.2);
+});
+addEventListener('pointerup', ()=>{
+  if(grabbing){ grabbing.grab.on=false; if(grabbing.el) grabbing.el.classList.remove('grabbed'); grabbing=null; }
+  dragging=false; setTimeout(()=>dragMoved=false,0);
+});
+addEventListener('pointercancel', ()=>{ if(grabbing){ grabbing.grab.on=false; grabbing.el && grabbing.el.classList.remove('grabbed'); grabbing=null; } });
+
+addEventListener('keydown', e=>{
+  if(e.target.isContentEditable || window.MUSIC_ON) return;
+  if(e.key==='Escape'){ if(opened) toggleOpen(opened); closePanels(); return; }
+  if(opened && (e.key==='ArrowRight'||e.key==='ArrowLeft')){
+    const list=cards.filter(c=>c.vis).sort((a,b)=>a.slot-b.slot);
+    const idx=list.indexOf(opened)+(e.key==='ArrowRight'?1:-1);
+    if(list[idx]){ opened.open=0; opened=list[idx]; opened.open=1; scrollT=opened.slot; showInfo(opened); }
+    return;
+  }
+  if(mode==='stack'){
+    if(e.key==='ArrowRight'||e.key==='ArrowUp') scrollT=clampScroll(Math.round(scrollT)+1);
+    if(e.key==='ArrowLeft'||e.key==='ArrowDown') scrollT=clampScroll(Math.round(scrollT)-1);
+    if(e.key==='Enter'){ const c=cards.find(c=>c.vis&&c.slot===Math.round(scrollT)); if(c) toggleOpen(c); }
+  }
+});
+
+document.getElementById('veil').addEventListener('click', ()=>{ if(opened) toggleOpen(opened); });
+document.getElementById('stage').addEventListener('click', e=>{ if(e.target===e.currentTarget) closePanels(); });
+
+// videos: the source file is only fetched on hover or open, never while just scrolling past
+function ensureVid(c){
+  if(c.video) return c.video;
+  const v=document.createElement('video'); v.className='hi'; v.loop=true; v.playsInline=true; v.muted=true; v.preload='auto'; v.src=PATH.f(c.id);
+  v.addEventListener('playing',()=>v.classList.add('on'));
+  c.video=v; c.el.append(v); return v;
+}
+let previewing=null;
+function previewVid(c,on){
+  if(on){
+    if(c.open || mode==='grid' && grabbing) return;
+    if(previewing && previewing!==c) previewVid(previewing,false);
+    const v=ensureVid(c); previewing=c; v.muted=true; v.play().catch(()=>{});
+  } else {
+    if(previewing===c) previewing=null;
+    if(c.open || !c.video) return;
+    c.video.pause(); c.video.classList.remove('on');
+  }
+}
+let musicHeld=false;
+function playVid(c){
+  const v=c.video; if(!v) return;
+  const m=window.__musicAudio;
+  if(m && !m.paused){ m.pause(); musicHeld=true; }
+  if(previewing===c) previewing=null;
+  v.muted=false;
+  v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); });
+}
+function stopVid(c){
+  if(c && c.video){ c.video.pause(); c.video.muted=true; c.video.classList.remove('on'); }
+  if(musicHeld){ musicHeld=false; const m=window.__musicAudio; if(m) m.play().catch(()=>{}); }
+}
+function toggleOpen(c){
+  closePanels();
+  if(opened) stopVid(opened);
+  if(opened!==c && c.vid && c.video) setTimeout(()=>{ if(opened===c) playVid(c); },0);
+  if(opened===c){ c.open=0; opened=null; document.body.classList.remove('open'); return; }
+  if(opened) opened.open=0;
+  opened=c; c.open=1; hovered=null;
+  if(mode==='stack') scrollT=c.slot;
+  document.body.classList.add('open');
+  showInfo(c);
+}
+const info=document.getElementById('info');
+function showInfo(c){ info.innerHTML=`<b>${c.title}</b><span>${CATS[c.cat]}</span>`; }
+
+function setFilter(k){
+  if(opened) toggleOpen(opened);
+  filter=k; window.__f=k;
+  fbox.querySelectorAll('.pill').forEach(b=>b.classList.toggle('on',b.dataset.f===k));
+  let s=0;
+  cards.forEach(c=>{ c.vis = (!c.removed && (k==='all'||c.cat===k))?1:0; if(c.vis) c.slot=s++; });
+  // hidden cards fly off to the far end
+  cards.forEach(c=>{ if(!c.vis) c.slot = s + 3 + c.i*.3; });
+  visibleCount=s;
+  scrollT = clampScroll(Math.min(scrollT, s-1));
+  if(k!=='all') scrollT = 0;
+  layoutGrid(); gridScrollT=0; panXT=panYT=0;
+}
+
+document.querySelectorAll('#mode .pill').forEach(b=>b.onclick=()=>{
+  if(opened) toggleOpen(opened);
+  mode=b.dataset.mode; gridKT = mode==='grid'?1:0; document.body.classList.toggle('grid', mode==='grid');
+  document.querySelectorAll('#mode .pill').forEach(x=>x.classList.toggle('on',x===b));
+  hovered=null; layoutGrid();
+});
+
+const panels={add:document.getElementById('p-add'),settings:document.getElementById('p-settings')};
+document.querySelectorAll('#nav .pill[data-panel]').forEach(b=>b.onclick=e=>{
+  e.stopPropagation();
+  const p=b.dataset.panel;
+  const wasOpen = p && panels[p].classList.contains('show');
+  closePanels();
+  if(p && !wasOpen){ if(opened) toggleOpen(opened); panels[p].classList.add('show'); }
+  document.querySelectorAll('#nav .pill[data-panel]').forEach(x=>x.classList.toggle('on', x===b && (!p||!wasOpen) || (!x.dataset.panel && (!p||wasOpen))));
+});
+function closePanels(){
+  Object.values(panels).forEach(p=>p.classList.remove('show'));
+  document.querySelectorAll('#nav .pill[data-panel]').forEach(x=>x.classList.toggle('on',!x.dataset.panel));
+}
+Object.values(panels).forEach(p=>p.addEventListener('pointerdown',e=>e.stopPropagation()));
+
+const hint=document.getElementById('hint');
+let hintGone=false;
+function hideHint(){ if(!hintGone){ hintGone=true; hint.style.opacity=0; } }
+
+addEventListener('resize', ()=>{ W=innerWidth; H=innerHeight; G=geo(); layoutGrid(); });
+
+/* ---------- render loop ---------- */
+const cap=document.getElementById('cap'), count=document.getElementById('count');
+const lerp=(a,b,t)=>a+(b-a)*t;
+// write a style only when it actually changed (avoids needless style/paint work)
+function put(el,k,v){ const m=el._s||(el._s={}); if(m[k]===v) return; m[k]=v; if(k[0]==='-') el.style.setProperty(k,v); else el.style[k]=v; }
+const ease=(cur,tgt,k,dt)=>cur+(tgt-cur)*(1-Math.exp(-k*dt));
+let last=performance.now();
+
+function onScreen(x,y,z,w,h){
+  const P=1600; if(z>P-120 || z<-7000) return false;
+  const s=P/(P-z), r=Math.max(w,h)*s/2+160;
+  return Math.abs(x*s) < W/2 + r && Math.abs((y+H*.05)*s - H*.05) < H/2 + r;
+}
+function frame(now){
+  if(window.MUSIC_ON){ last=now; requestAnimationFrame(frame); return; }
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  scroll = ease(scroll, scrollT, 7, dt);
+  gridK = ease(gridK, gridKT, 6, dt);
+  gridScroll = ease(gridScroll, gridScrollT, 9, dt);
+  panX = ease(panX, panXT, 9, dt); panY = ease(panY, panYT, 9, dt);
+  const anyOpen = !!opened;
+
+  // gentle parallax from the mouse
+  const mx=(mouse.x/W-.5), my=(mouse.y/H-.5);
+
+  drawn=0;
+  for(const c of cards){
+    c.cs = ease(c.cs, c.slot, 6, dt);
+    c.cv = ease(c.cv, c.vis, 6, dt);
+    c.ch = ease(c.ch, (hovered===c && !anyOpen && mode==='stack')?1:0, 10, dt);
+    c.co = ease(c.co, c.open, 7, dt);
+
+    /* --- stack pose --- */
+    const t = c.cs - scroll;
+    const sz = cardSize(c, G.cardH);
+    let sx = G.ox + t*G.dx + mx*14*(1+t*.05);
+    let sy = G.oy + t*G.dy + my*10;
+    let sz3 = t*G.dz;
+    // hover: pull the card out towards the viewer and slightly up/left
+    // hover: pull the picture out to the right, like taking a record from a crate (stays behind the one in front)
+    sx += c.ch * G.cardH*.62; sy += c.ch * -G.cardH*.03;
+    let sry = G.ry + c.ch*6, srx = G.rx, ss = 1;
+    // filtered-out cards drift far back
+    sz3 += (1-c.cv) * -400; sy += (1-c.cv) * -120;
+    // both ends of the stack fade in/out smoothly, reaching 0 before the card is taken off the page
+    const sm = v => { v=Math.max(0,Math.min(1,v)); return v*v*(3-2*v); };
+    let sop = Math.min(1, c.cv) * sm((t+3.9)/1.7) * sm((8.3-t)/2.1);
+
+    /* --- index pose: each layout gives a 3D target per card; eased so layouts morph into each other --- */
+    const T = c.T || (c.T={x:0,y:0,z:-600,rx:0,ry:0,w:sz.w,h:sz.h,op:0});
+    const I = c.I || (c.I={...T});
+    if(gridK>.001 || gridKT>0){ const kk=1-Math.exp(-7*dt); for(const p in T) I[p]+= (T[p]-I[p])*kk; I.tw=T.w; I.th=T.h; }
+    const ax = IDX ? IDX.axis : 'y';
+    let gx = I.x - (ax==='x'?gridScroll:0), gy = I.y - (ax==='y'?gridScroll:0), gz = I.z + (ax==='z'?gridScroll:0);
+    if(IDX && IDX.pan){ gx += panX; gy += panY; }
+    const gw = I.w, gh = I.h;
+    let gop = c.cv * I.op;
+    if(IDX && IDX.fog){ gop *= Math.max(0,Math.min(1, 1 + gz/IDX.fog)) * Math.max(0,Math.min(1,(1100-gz)/500)); }
+
+    /* --- open pose --- */
+    const fit = Math.min((W*.78)/c.w, (H*.78)/c.h);
+    const ow = c.w*fit, oh = c.h*fit;
+
+    // interpolate stack→grid by gridK, then →open by co
+    let w = lerp(sz.w, gw, gridK), h = lerp(sz.h, gh, gridK);
+    let x = lerp(sx, gx, gridK), y = lerp(sy, gy, gridK), z = lerp(sz3, gz, gridK);
+    let ry = lerp(sry, I.ry, gridK), rx = lerp(srx, I.rx, gridK);
+    let op = lerp(sop, gop, gridK);
+    // grid hover = small lift
+    if(mode==='grid' && hovered===c && !anyOpen && !(IDX&&IDX.fog)){ z += 40; }
+
+    const o = c.co;
+    w = lerp(w, ow, o); h = lerp(h, oh, o);
+    x = lerp(x, 0, o); y = lerp(y, -10, o); z = lerp(z, 0, o);
+    ry = lerp(ry, 0, o); rx = lerp(rx, 0, o);
+    op = Math.max(op, o);
+    // others fade a bit when something is open
+    if(anyOpen && !c.open) op *= .9;
+
+    // virtualize: only cards near the screen exist on the page
+    const near = c.open || o>.01 || (op>.01 && (gridK>.5
+        ? onScreen(x,y,z,w,h)
+        : (t > -4 && t < 8.5)));
+    if(!near){ if(c.shown){ c.el.style.display='none'; c.shown=false; } continue; }
+    if(!c.el) mount(c);
+    if(!c.shown){ c.el.style.display=''; c.shown=true; }
+    drawn++;
+    if(c.open) sharpen(c);
+    const el=c.el;
+    el.classList.toggle('is-open', !!c.open);
+    // depth of field: focus at the current slot, soft blur in front / behind
+    const dof = Math.max(0, Math.abs(t) - .6) * (1 - c.ch) * (1 - gridK) * (1 - o);
+    // the box takes the size the card is heading to (changes rarely); the in-between size is a GPU scale,
+    // so morphing between layouts never re-lays-out or re-paints the pictures
+    if(c.grab){
+      const g=c.grab;
+      if(g.on){ g.lift+= (90-g.lift)*Math.min(1,dt*12); g.rz += (Math.max(-14,Math.min(14,g.vx*.012)) - g.rz)*Math.min(1,dt*10); g.vx*=Math.exp(-dt*6); }
+      else {
+        // springy return, a little bounce
+        const k=70, d=10;
+        g.vx += (-k*g.ox - d*g.vx)*dt; g.vy += (-k*g.oy - d*g.vy)*dt;
+        g.ox += g.vx*dt; g.oy += g.vy*dt;
+        g.lift += (0-g.lift)*Math.min(1,dt*8); g.rz += (g.vx*.01 - g.rz)*Math.min(1,dt*8);
+        if(Math.abs(g.ox)+Math.abs(g.oy)<.3 && Math.abs(g.vx)+Math.abs(g.vy)<2 && g.lift<.5){ c.grab=null; }
+      }
+      if(mode!=='grid' && c.grab){ c.grab.on=false; }
+    }
+    // never scale a box up (that would blur its texture): the box is the biggest size of this move
+    if(c.mw && Math.abs(I.w-T.w)<1 && Math.abs(I.h-T.h)<1){ c.mw=0; c.mh=0; }
+    const mid = gridK>.005 && gridK<.995, opening = c.co>.005;
+    const bw = Math.max(gridKT>0 ? (I.tw||gw) : sz.w, mid ? Math.max(sz.w, I.tw||gw) : 0, c.mw||0, opening ? ow : 0);
+    const bh = Math.max(gridKT>0 ? (I.th||gh) : sz.h, mid ? Math.max(sz.h, I.th||gh) : 0, c.mh||0, opening ? oh : 0);
+    const BW = Math.round(bw*2)/2, BH = Math.round(bh*2)/2;
+    put(el,'width', BW+'px'); put(el,'height', BH+'px');
+    const sc = Math.abs(w/BW-1)<.002 && Math.abs(h/BH-1)<.002 ? '' : ` scale(${(w/BW).toFixed(4)},${(h/BH).toFixed(4)})`;
+    const gr = c.grab;
+    put(el,'transform', `translate3d(${(x-BW/2+(gr?gr.ox:0)).toFixed(1)}px,${(y-BH/2+(gr?gr.oy:0)).toFixed(1)}px,${(z+(gr?gr.lift:0)).toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg)${gr&&gr.rz?` rotate(${gr.rz.toFixed(2)}deg)`:''}${sc}`);
+    put(el,'opacity', op.toFixed(2));
+    put(el,'zIndex', String(c.open ? 9999 : (gr&&gr.on) ? 8600 : Math.max(1,Math.min(8500,Math.round(5000 + z)))));
+    put(el,'pointerEvents', (op<.2 || (anyOpen && !c.open) || (!c.vis)) ? 'none':'auto');
+  }
+
+  if(window.drawDeco) drawDeco(anyOpen);
+  // caption follows cursor
+  if(hovered && !anyOpen){
+    if(cap._for!==hovered){ cap._for=hovered; cap.innerHTML = `${hovered.title}<span>${CATS[hovered.cat]}</span>`; cap._w=cap.offsetWidth; }
+    cap.classList.add('show');
+    cap.style.transform = `translate(${Math.min(mouse.x+16, W-cap._w-8)}px,${mouse.y+18}px)`;
+  } else { cap.classList.remove('show'); cap._for=null; }
+
+  const cur = Math.round(scroll)+1;
+  const ct = mode==='grid' ? `${visibleCount} works`
+    : `${Math.min(cur,visibleCount)} / ${visibleCount}`;
+  if(count.textContent!==ct) count.textContent=ct;
+
+  requestAnimationFrame(frame);
+}
+layoutGrid();
+// start a few cards in, like the reference (front cards run off the bottom-left)
+scroll = 14; scrollT = 3;
+requestAnimationFrame(frame);
+</script>
+<script src="views.js?v=2113"></script>
+<script src="add.js?v=2113"></script>
+<script src="notes.js?v=2113"></script>
+<script src="contents.js?v=2113"></script>
+<script src="music/tracks.js"></script>
+<script src="music.js?v=2113"></script>
+</body>
+</html>
